@@ -61,6 +61,12 @@ export interface LoginResponse<T> {
     user: T;
 }
 
+export interface UnifiedLoginResponse {
+    role: "admin" | "officer";
+    token: string;
+    user: AdminUser | OfficerUser;
+}
+
 export interface RecentVisitData {
     sequence_number: number;
     visit_number: string;

@@ -51,14 +51,11 @@ export async function fetchApiServer(
         if ((response.status === 401 || response.status === 403) && role !== "public") {
             const tokenCookieName = role === "admin" ? "admin_token" : "officer_token";
             cookieStore.delete(tokenCookieName);
+            cookieStore.delete(role === "admin" ? "admin_name" : "officer_name");
+            cookieStore.delete("user_role");
             
-            // Redirect to appropriate login page, preserving standard NextJS redirect behavior
-            // We append an error query param so the UI can know why it redirected, if needed.
-            // But usually just throwing or redirecting is enough. 
-            // The instructions said "redirect to correct login".
-            const loginRoute = role === "admin" ? "/admin/login" : "/officer/login";
-            // Next.js redirect() throws an error to halt execution and return a 307
-            redirect(`${loginRoute}?error=${response.status}`);
+            // Redirect to unified login page
+            redirect(`/login?error=${response.status}`);
         }
 
         const errorMessage = errorData?.message || response.statusText;

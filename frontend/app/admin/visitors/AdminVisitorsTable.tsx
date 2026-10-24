@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getAdminVisits } from '../visits/actions';
 import { PaginatedVisitsResponse } from '@/lib/types';
-import { Search, Calendar, ChevronLeft, ChevronRight, Activity, Clock, Eye, X, ChevronDown, Printer, Users, FolderOpen } from 'lucide-react';
+import { Search, Calendar, ChevronLeft, ChevronRight, Activity, Clock, Eye, X, ChevronDown, Printer, Users, FolderOpen, FileText } from 'lucide-react';
 import { VisitScanData, Service } from '@/lib/types';
 import ReportPrintView from './ReportPrintView';
 import { getAdminServices } from '../services/actions';
@@ -210,11 +210,11 @@ function AdminVisitorsTableContent({ initialTab = 'scanned' }: { initialTab?: 's
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                        <Users className="w-7 h-7 text-[#085C3B]" />
-                        Data Pengunjung
+                        <FileText className="w-7 h-7 text-[#085C3B]" />
+                        Laporan
                     </h1>
                     <p className="mt-1 text-sm text-gray-500">
-                        Pantau data pengunjung yang telah melakukan scan tiket dan check-in.
+                        Pantau dan cetak laporan pengunjung yang telah melakukan scan tiket dan check-in.
                     </p>
                 </div>
                 <div className="flex-shrink-0">
@@ -234,7 +234,7 @@ function AdminVisitorsTableContent({ initialTab = 'scanned' }: { initialTab?: 's
                 <div className="p-6 border-b border-gray-100 space-y-4 print:hidden">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div className="flex items-center gap-4">
-                            <h2 className="text-lg font-bold text-gray-900">Data Pengunjung</h2>
+                            <h2 className="text-lg font-bold text-gray-900">Laporan</h2>
                             {isUpdating ? (
                                 <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-semibold">
                                     <span className="flex h-2 w-2 relative">

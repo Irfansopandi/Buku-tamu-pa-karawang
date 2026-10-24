@@ -36,7 +36,7 @@ export default function AdminHeader({ adminName = "Admin" }: { adminName?: strin
     const getPageTitle = () => {
         if (pathname.includes('/dashboard')) return "Dashboard";
         if (pathname.includes('/visits')) return "Manajemen Kunjungan";
-        if (pathname.includes('/visitors')) return "Data Pengunjung";
+        if (pathname.includes('/visitors')) return "Laporan";
         if (pathname.includes('/services')) return "Layanan";
         if (pathname.includes('/officers')) return "Petugas";
         if (pathname.includes('/settings/public-guide')) return "Panduan Publik";

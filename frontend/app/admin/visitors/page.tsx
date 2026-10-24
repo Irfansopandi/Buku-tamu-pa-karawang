@@ -2,8 +2,8 @@ import { Users } from 'lucide-react';
 import AdminVisitorsTable from './AdminVisitorsTable';
 
 export const metadata = {
-    title: 'Manajemen Pengunjung - Admin PA Karawang',
-    description: 'Kelola data pengunjung yang telah melakukan scan/check-in.',
+    title: 'Laporan - Admin PA Karawang',
+    description: 'Kelola data dan cetak laporan pengunjung PA Karawang.',
 };
 
 export default function VisitorsPage({ searchParams }: { searchParams: { tab?: string } }) {

@@ -6,6 +6,7 @@ import { useTransition, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { logoutAdminAction } from "../../lib/auth-actions";
 import Swal, { SweetAlertResult } from "sweetalert2";
+import SessionRoleGuard from "../auth/SessionRoleGuard";
 import { 
     LogOut, 
     Loader2, 
@@ -15,7 +16,8 @@ import {
     Briefcase, 
     UserCog,
     BookOpen,
-    User
+    User,
+    FileText
 } from "lucide-react";
 import { useSidebar } from "./SidebarContext";
 
@@ -30,7 +32,7 @@ const navigation = [
         section: "MANAJEMEN",
         items: [
             { name: "Kunjungan", href: "/admin/visits", icon: ClipboardList },
-            { name: "Pengunjung", href: "/admin/visitors", icon: Users },
+            { name: "Laporan", href: "/admin/visitors", icon: FileText },
         ]
     },
     {
@@ -68,6 +70,14 @@ export default function AdminSidebar() {
             reverseButtons: true
         }).then((result: SweetAlertResult) => {
             if (result.isConfirmed) {
+                try {
+                    localStorage.removeItem("pa_auth_role");
+                    const channel = new BroadcastChannel("pa_karawang_auth_channel");
+                    channel.postMessage({ type: "LOGOUT", role: null, timestamp: Date.now() });
+                    channel.close();
+                } catch {
+                    // ignore
+                }
                 setIsLoggingOut(true);
                 startTransition(() => {
                     logoutAdminAction();
@@ -78,6 +88,7 @@ export default function AdminSidebar() {
 
     return (
         <>
+            <SessionRoleGuard requiredRole="admin" />
             <div className={`hidden md:flex md:flex-shrink-0 shadow-lg relative z-20 transition-all duration-300 print:hidden ${isCollapsed ? 'w-20' : 'w-64'}`}>
                 <div className="flex flex-col w-full">
                     <div className="flex flex-col h-0 flex-1 bg-[#11522A] border-r border-[#085C3B]">

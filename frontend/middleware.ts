@@ -3,19 +3,35 @@ import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
+    const adminToken = request.cookies.get('admin_token')?.value;
+    const officerToken = request.cookies.get('officer_token')?.value;
+    const userRole = request.cookies.get('user_role')?.value;
 
-    // Admin routes protection
-    if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
-        const token = request.cookies.get('admin_token')?.value;
-        if (!token) {
+    const isAdmin = Boolean(adminToken && userRole !== 'officer');
+    const isOfficer = Boolean(officerToken && userRole !== 'admin');
+
+    // 1. Admin routes protection
+    if (pathname.startsWith('/admin')) {
+        // If logged in as officer, strictly block and redirect to officer dashboard
+        if (isOfficer && !isAdmin) {
+            return NextResponse.redirect(new URL('/officer/dashboard', request.url));
+        }
+
+        // If not logged in as admin, redirect to login page
+        if (!isAdmin) {
             return NextResponse.redirect(new URL('/login', request.url));
         }
     }
 
-    // Officer routes protection
-    if (pathname.startsWith('/officer') && !pathname.startsWith('/officer/login')) {
-        const token = request.cookies.get('officer_token')?.value;
-        if (!token) {
+    // 2. Officer routes protection
+    if (pathname.startsWith('/officer')) {
+        // If logged in as admin, strictly block and redirect to admin dashboard
+        if (isAdmin && !isOfficer) {
+            return NextResponse.redirect(new URL('/admin/dashboard', request.url));
+        }
+
+        // If not logged in as officer, redirect to login page
+        if (!isOfficer) {
             return NextResponse.redirect(new URL('/login', request.url));
         }
     }

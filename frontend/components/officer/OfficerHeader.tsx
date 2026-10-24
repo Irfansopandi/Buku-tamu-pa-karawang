@@ -4,6 +4,7 @@ import { useTransition, useState, useEffect } from "react";
 import { logoutOfficerAction } from "../../lib/auth-actions";
 import { LogOut, Loader2 } from "lucide-react";
 import Swal, { SweetAlertResult } from "sweetalert2";
+import SessionRoleGuard from "../auth/SessionRoleGuard";
 
 export default function OfficerHeader({ officerName = "Petugas" }: { officerName?: string }) {
     const [isPending, startTransition] = useTransition();
@@ -44,6 +45,14 @@ export default function OfficerHeader({ officerName = "Petugas" }: { officerName
             reverseButtons: true
         }).then((result: SweetAlertResult) => {
             if (result.isConfirmed) {
+                try {
+                    localStorage.removeItem("pa_auth_role");
+                    const channel = new BroadcastChannel("pa_karawang_auth_channel");
+                    channel.postMessage({ type: "LOGOUT", role: null, timestamp: Date.now() });
+                    channel.close();
+                } catch {
+                    // ignore
+                }
                 setIsLoggingOut(true);
                 startTransition(() => {
                     logoutOfficerAction();
@@ -56,6 +65,7 @@ export default function OfficerHeader({ officerName = "Petugas" }: { officerName
 
     return (
         <header className="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-50">
+            <SessionRoleGuard requiredRole="officer" />
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between h-20 items-center">
                     

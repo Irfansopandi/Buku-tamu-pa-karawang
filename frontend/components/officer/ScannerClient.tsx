@@ -10,6 +10,58 @@ import { CheckCircle2, XCircle, Loader2, QrCode, User, Calendar, Users, Briefcas
 let activeScannerPromise: Promise<Html5Qrcode | null> | null = null;
 let stopRequested = false;
 
+const maskName = (name?: string | null): string => {
+    if (!name || name === "-" || name === "Tidak tersedia") return name || "-";
+    return name
+        .split(" ")
+        .map((part) => {
+            if (!part) return "";
+            if (part.length <= 2) return part[0] + "*";
+            if (part.length === 3) return part[0] + "*" + part[2];
+            return part[0] + "*".repeat(part.length - 2) + part[part.length - 1];
+        })
+        .join(" ");
+};
+
+const maskNik = (nik?: string | null): string => {
+    if (!nik || nik === "-") return "-";
+    const clean = nik.trim();
+    if (clean.length <= 8) {
+        return clean.slice(0, 2) + "*".repeat(Math.max(2, clean.length - 2));
+    }
+    return clean.slice(0, 4) + "********" + clean.slice(-4);
+};
+
+const maskPhone = (phone?: string | null): string => {
+    if (!phone || phone === "-") return "-";
+    const clean = phone.trim();
+    if (clean.length <= 6) {
+        return clean.slice(0, 2) + "*".repeat(Math.max(2, clean.length - 2));
+    }
+    return clean.slice(0, 4) + "****" + clean.slice(-4);
+};
+
+const maskEmail = (email?: string | null): string => {
+    if (!email || email === "-") return "-";
+    const clean = email.trim();
+    const atIndex = clean.indexOf("@");
+    if (atIndex <= 0) return maskName(clean);
+    const user = clean.slice(0, atIndex);
+    const domain = clean.slice(atIndex);
+    if (user.length <= 2) {
+        return user[0] + "***" + domain;
+    }
+    return user.slice(0, 2) + "***" + domain;
+};
+
+const getLocalTodayDateString = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
 export default function ScannerClient() {
     const [scanResult, setScanResult] = useState<VisitScanData | null>(null);
     const [isScanning, setIsScanning] = useState(false);
@@ -39,11 +91,7 @@ export default function ScannerClient() {
         let finalData = data;
         
         if (finalData.status === 'pending' && finalData.visit_date) {
-            const today = new Date();
-            const year = today.getFullYear();
-            const month = String(today.getMonth() + 1).padStart(2, '0');
-            const day = String(today.getDate()).padStart(2, '0');
-            const localTodayStr = `${year}-${month}-${day}`;
+            const localTodayStr = getLocalTodayDateString();
             
             if (finalData.visit_date === localTodayStr) {
                 const checkInResult = await checkInVisitAction(finalData.id);
@@ -210,6 +258,13 @@ export default function ScannerClient() {
         setIsScanning(false);
     };
 
+    const localTodayStr = getLocalTodayDateString();
+    const visitDateStr = scanResult?.visit_date || "";
+    const isPending = scanResult?.status === 'pending';
+    const isUpcoming = Boolean(isPending && visitDateStr && visitDateStr > localTodayStr);
+    const isExpired = Boolean(isPending && visitDateStr && visitDateStr < localTodayStr);
+    const isCensored = isUpcoming || isExpired;
+
     return (
         <div className="space-y-6">
             <div className="flex flex-col mb-4 sm:mb-6">
@@ -302,18 +357,21 @@ export default function ScannerClient() {
                         </div>
                         {scanResult && (
                             <div className={`flex items-center gap-1.5 px-3 py-1 rounded-md border text-xs font-bold uppercase tracking-wider shadow-sm ${
+                                isExpired ? 'bg-red-50 border-red-200 text-red-700' :
                                 scanResult.status === 'checked_in' ? 'bg-blue-50 border-blue-200 text-blue-700' :
                                 scanResult.status === 'completed' ? 'bg-[#085C3B]/10 border-[#085C3B]/20 text-[#085C3B]' :
                                 scanResult.status === 'pending' ? 'bg-amber-50 border-amber-200 text-amber-700' :
                                 'bg-gray-50 border-gray-200 text-gray-700'
                             }`}>
                                 <span className={`w-1.5 h-1.5 rounded-full shadow-sm ${
+                                    isExpired ? 'bg-red-500' :
                                     scanResult.status === 'checked_in' ? 'bg-blue-500' :
                                     scanResult.status === 'completed' ? 'bg-[#085C3B]' :
                                     scanResult.status === 'pending' ? 'bg-amber-500 animate-pulse' :
                                     'bg-gray-500'
                                 }`}></span>
-                                {scanResult.status === 'checked_in' ? 'CHECKED IN' :
+                                {isExpired ? 'TIKET KADALUARSA' :
+                                 scanResult.status === 'checked_in' ? 'CHECKED IN' :
                                  scanResult.status === 'completed' ? 'SELESAI' :
                                  scanResult.status === 'pending' ? 'MENUNGGU KEDATANGAN' :
                                  scanResult.status}
@@ -350,7 +408,14 @@ export default function ScannerClient() {
                         {scanResult && (
                             <div className="space-y-6">
                                 <div>
-                                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Data Pengunjung</h4>
+                                    <div className="flex items-center justify-between mb-3">
+                                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Data Pengunjung</h4>
+                                        {isCensored && (
+                                            <span className="text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
+                                                Disensor
+                                            </span>
+                                        )}
+                                    </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 text-sm">
                                         <div>
                                             <p className="text-gray-500 mb-1">Nomor Antrian</p>
@@ -358,19 +423,35 @@ export default function ScannerClient() {
                                         </div>
                                         <div>
                                             <p className="text-gray-500 mb-1">Nama Lengkap</p>
-                                            <p className="font-medium text-gray-900 break-words">{scanResult.visitor?.name || "Tidak tersedia"}</p>
+                                            <p className="font-medium text-gray-900 break-words">
+                                                {isCensored 
+                                                    ? maskName(scanResult.visitor?.name) 
+                                                    : (scanResult.visitor?.name || "Tidak tersedia")}
+                                            </p>
                                         </div>
                                         <div>
                                             <p className="text-gray-500 mb-1">NIK</p>
-                                            <p className="font-medium text-gray-900">{scanResult.visitor?.nik || "-"}</p>
+                                            <p className="font-medium text-gray-900">
+                                                {isCensored 
+                                                    ? maskNik(scanResult.visitor?.nik) 
+                                                    : (scanResult.visitor?.nik || "-")}
+                                            </p>
                                         </div>
                                         <div>
                                             <p className="text-gray-500 mb-1">Nomor HP</p>
-                                            <p className="font-medium text-gray-900">{scanResult.visitor?.phone || "-"}</p>
+                                            <p className="font-medium text-gray-900">
+                                                {isCensored 
+                                                    ? maskPhone(scanResult.visitor?.phone) 
+                                                    : (scanResult.visitor?.phone || "-")}
+                                            </p>
                                         </div>
                                         <div>
                                             <p className="text-gray-500 mb-1">Email</p>
-                                            <p className="font-medium text-gray-900">{scanResult.visitor?.email || "-"}</p>
+                                            <p className="font-medium text-gray-900">
+                                                {isCensored 
+                                                    ? maskEmail(scanResult.visitor?.email) 
+                                                    : (scanResult.visitor?.email || "-")}
+                                            </p>
                                         </div>
                                     </div>
                                 </div>
@@ -403,7 +484,14 @@ export default function ScannerClient() {
                                 </div>
 
                                 <div className="border-t border-gray-100 pt-4">
-                                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Anggota Rombongan</h4>
+                                    <div className="flex items-center justify-between mb-3">
+                                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Anggota Rombongan</h4>
+                                        {isCensored && scanResult.group_size > 1 && (
+                                            <span className="text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
+                                                Disensor
+                                            </span>
+                                        )}
+                                    </div>
                                     <div className="text-sm text-gray-600">
                                         {scanResult.group_size <= 1 ? (
                                             <p>Belum ada anggota rombongan.</p>
@@ -411,7 +499,9 @@ export default function ScannerClient() {
                                             <ol className="list-decimal list-inside space-y-1">
                                                 {scanResult.members && scanResult.members.length > 0 ? (
                                                     scanResult.members.map((member, index) => (
-                                                        <li key={index} className="font-medium text-gray-900">{member.name}</li>
+                                                        <li key={index} className="font-medium text-gray-900">
+                                                            {isCensored ? maskName(member.name) : member.name}
+                                                        </li>
                                                     ))
                                                 ) : (
                                                     <p>Data anggota tidak tersedia dari API.</p>
@@ -428,23 +518,14 @@ export default function ScannerClient() {
                                                 return null; // Fallback if visit_date is mysteriously missing
                                             }
 
-                                            // Get local date string YYYY-MM-DD
-                                            const today = new Date();
-                                            const year = today.getFullYear();
-                                            const month = String(today.getMonth() + 1).padStart(2, '0');
-                                            const day = String(today.getDate()).padStart(2, '0');
-                                            const localTodayStr = `${year}-${month}-${day}`;
-                                            
-                                            const visitDateStr = scanResult.visit_date;
-
-                                            if (visitDateStr > localTodayStr) {
+                                            if (isUpcoming) {
                                                 return (
                                                     <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg text-sm text-center">
                                                         <p className="font-semibold mb-1">Tiket Belum Berlaku</p>
                                                         <p>Tiket belum dapat digunakan. Tanggal kunjungan: <strong>{visitDateStr}</strong>.</p>
                                                     </div>
                                                 );
-                                            } else if (visitDateStr < localTodayStr) {
+                                            } else if (isExpired) {
                                                 return (
                                                     <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm text-center">
                                                         <p className="font-semibold mb-1">Tiket Kadaluarsa</p>

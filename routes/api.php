@@ -21,6 +21,7 @@ Route::get('/settings', [App\Http\Controllers\Api\SettingController::class, 'ind
 
 // Auth Routes (Rate limited)
 Route::middleware('throttle:10,1')->group(function () {
+    Route::post('/login', [AuthController::class, 'login']);
     Route::post('/login/admin', [AuthController::class, 'loginAdmin']);
     Route::post('/login/officer', [AuthController::class, 'loginOfficer']);
 });

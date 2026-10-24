@@ -29,3 +29,5 @@ database/seeders/QaTestSeeder.php
 test_api.php
 test_qa.php
 scratch/
+SIBUTAL_SIAP_PUBLISH/
+*.zip

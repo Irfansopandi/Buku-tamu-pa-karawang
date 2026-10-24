@@ -16,11 +16,15 @@ class EnsureAccountIsActive
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check() && !Auth::user()->is_active) {
-            Auth::logout();
+        $user = $request->user();
+
+        if ($user && isset($user->is_active) && !$user->is_active) {
+            if (method_exists($user, 'currentAccessToken') && $user->currentAccessToken()) {
+                $user->currentAccessToken()->delete();
+            }
             
             return response()->json([
-                'message' => 'Your account has been deactivated.'
+                'message' => 'Akun Anda telah dinonaktifkan.'
             ], 403);
         }
 
