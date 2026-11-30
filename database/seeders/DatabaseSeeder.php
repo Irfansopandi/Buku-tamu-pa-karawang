@@ -64,7 +64,7 @@ class DatabaseSeeder extends Seeder
             ['value' => 'https://www.youtube.com/live/jaD-Ej-9LFg?si=czi_NcSgUGYx-BAd']
         );
 
-        // Seed Dummy Visits untuk keperluan demo grafik & statistik
-        $this->call(DummyVisitSeeder::class);
+        // Catatan: Data pengunjung (visitors, visits, visit_members) sengaja dikosongkan untuk mode produksi bersih.
+        // Jika butuh data dummy untuk testing grafik, jalankan manual: php artisan db:seed --class=DummyVisitSeeder
     }
 }
