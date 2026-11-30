@@ -31,3 +31,5 @@ test_qa.php
 scratch/
 SIBUTAL_SIAP_PUBLISH/
 *.zip
+*.sql
+

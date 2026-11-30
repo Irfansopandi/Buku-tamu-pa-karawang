@@ -20,24 +20,51 @@ class DatabaseSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        // Seed Admin Dummy
+        // Seed Admin Utama
         \App\Models\Admin::firstOrCreate(
-            ['email' => 'admin@test.com'],
+            ['email' => 'Admin@pa.com'],
             [
-                'name' => 'Admin',
+                'name' => 'Admin PA',
                 'password' => \Illuminate\Support\Facades\Hash::make('password'),
                 'is_active' => true,
             ]
         );
 
-        // Seed Officer Dummy
+        // Seed Officer Utama
         \App\Models\Officer::firstOrCreate(
-            ['email' => 'officer@test.com'],
+            ['email' => 'agus@test.com'],
             [
-                'name' => 'Officer',
+                'name' => 'agus',
                 'password' => \Illuminate\Support\Facades\Hash::make('password'),
                 'is_active' => true,
             ]
         );
+
+        // Seed Default Services / Layanan
+        $services = [
+            ['name' => 'Pihak', 'is_active' => true, 'sort_order' => 1],
+            ['name' => 'Saksi', 'is_active' => true, 'sort_order' => 2],
+            ['name' => 'Kuasa Hukum', 'is_active' => true, 'sort_order' => 3],
+            ['name' => 'Tamu', 'is_active' => true, 'sort_order' => 4],
+        ];
+        foreach ($services as $service) {
+            \App\Models\Service::firstOrCreate(
+                ['name' => $service['name']],
+                $service
+            );
+        }
+
+        // Seed Default Settings
+        \App\Models\Setting::firstOrCreate(
+            ['key' => 'welcome_pdf'],
+            ['value' => '/storage/settings/MajPOAeFsCLLVxUSSB7B2OzwyuGU4aWa7FdJigPJ.pdf']
+        );
+        \App\Models\Setting::firstOrCreate(
+            ['key' => 'tutorial_youtube_url'],
+            ['value' => 'https://www.youtube.com/live/jaD-Ej-9LFg?si=czi_NcSgUGYx-BAd']
+        );
+
+        // Seed Dummy Visits untuk keperluan demo grafik & statistik
+        $this->call(DummyVisitSeeder::class);
     }
 }
