@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { scanVisitAction, checkInVisitAction } from "../../lib/officer-actions";
 import { VisitScanData } from "../../lib/types";
-import { CheckCircle2, XCircle, Loader2, QrCode, User, Calendar, Users, Briefcase, CameraOff, ChevronLeft, ChevronRight } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, QrCode, User, Calendar, Users, Briefcase, CameraOff, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 
 // Module-level concurrency control to prevent React 18 Strict Mode double-camera bugs
 let activeScannerPromise: Promise<Html5Qrcode | null> | null = null;
@@ -67,6 +67,7 @@ export default function ScannerClient() {
     const [isScanning, setIsScanning] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const [warningMessage, setWarningMessage] = useState<string | null>(null);
     const [isCheckingIn, setIsCheckingIn] = useState(false);
     const [isCameraActive, setIsCameraActive] = useState(true);
     const [manualInput, setManualInput] = useState("");
@@ -87,9 +88,10 @@ export default function ScannerClient() {
         setIsLoadingHistory(false);
     };
 
-    const processScanResult = async (data: VisitScanData) => {
+    const processScanResult = async (data: VisitScanData, alreadyCheckedIn?: boolean, checkedInTime?: string | null) => {
         let finalData = data;
         
+        // Kasus 1: Tiket masih pending dan tanggalnya hari ini -> Lakukan check-in otomatis
         if (finalData.status === 'pending' && finalData.visit_date) {
             const localTodayStr = getLocalTodayDateString();
             
@@ -97,12 +99,48 @@ export default function ScannerClient() {
                 const checkInResult = await checkInVisitAction(finalData.id);
                 if (checkInResult.success && checkInResult.data) {
                     finalData = checkInResult.data;
-                    setSuccessMessage("Check-in Otomatis Berhasil.");
+                    setSuccessMessage("Check-in Otomatis Berhasil. Pengunjung berhasil tercatat masuk.");
+                    setWarningMessage(null);
+                    setError(null);
                     fetchHistory(1);
                 } else {
                     setError(checkInResult.error || "Check-in Otomatis Gagal.");
+                    setSuccessMessage(null);
+                    setWarningMessage(null);
                 }
+            } else if (finalData.visit_date > localTodayStr) {
+                setWarningMessage(`Tiket ini untuk kunjungan tanggal ${finalData.visit_date}. Belum dapat digunakan untuk check-in hari ini.`);
+                setSuccessMessage(null);
+                setError(null);
+            } else {
+                setError(`Tiket ini telah kadaluarsa (Tanggal Kunjungan: ${finalData.visit_date}).`);
+                setSuccessMessage(null);
+                setWarningMessage(null);
             }
+        } 
+        // Kasus 2: Tiket SUDAH PERNAH di-check-in sebelumnya (Scan ke-2, ke-3, dst)
+        else if (finalData.status === 'checked_in' || alreadyCheckedIn) {
+            const timeStr = checkedInTime || (finalData.checked_in_at 
+                ? new Date(finalData.checked_in_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
+                : 'sebelumnya');
+
+            setWarningMessage(`Tiket ${finalData.visit_number} SUDAH CHECK-IN pada pukul ${timeStr}. Tiket ini tidak dapat digunakan untuk check-in ulang.`);
+            setSuccessMessage(null);
+            setError(null);
+            fetchHistory(1);
+        }
+        // Kasus 3: Tiket sudah selesai
+        else if (finalData.status === 'completed') {
+            setWarningMessage(`Tiket ${finalData.visit_number} berstatus SELESAI. Pelayanan kunjungan telah berakhir.`);
+            setSuccessMessage(null);
+            setError(null);
+            fetchHistory(1);
+        }
+        // Kasus 4: Tiket dibatalkan
+        else if (finalData.status === 'cancelled') {
+            setError(`Tiket ${finalData.visit_number} telah DIBATALKAN dan tidak berlaku.`);
+            setSuccessMessage(null);
+            setWarningMessage(null);
         }
         
         return finalData;
@@ -130,12 +168,13 @@ export default function ScannerClient() {
             setIsScanning(true);
             setError(null);
             setSuccessMessage(null);
+            setWarningMessage(null);
             setScanResult(null);
 
             const result = await scanVisitAction(decodedText);
             
             if (result.success && result.data) {
-                const finalData = await processScanResult(result.data);
+                const finalData = await processScanResult(result.data, result.already_checked_in, result.checked_in_time);
                 setScanResult(finalData);
             } else {
                 setError(result.error || "Scan Gagal. QR Code tidak valid atau terjadi kesalahan server.");
@@ -243,12 +282,13 @@ export default function ScannerClient() {
         setIsScanning(true);
         setError(null);
         setSuccessMessage(null);
+        setWarningMessage(null);
         setScanResult(null);
 
         const result = await scanVisitAction(manualInput.trim());
         
         if (result.success && result.data) {
-            const finalData = await processScanResult(result.data);
+            const finalData = await processScanResult(result.data, result.already_checked_in, result.checked_in_time);
             setScanResult(finalData);
             setManualInput(""); // clear input on success
         } else {
@@ -386,6 +426,16 @@ export default function ScannerClient() {
                                 <div>
                                     <p className="font-semibold">Scan Gagal</p>
                                     <p className="text-sm mt-1">{error}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {warningMessage && (
+                            <div className="mb-4 bg-amber-50 border-2 border-amber-300 text-amber-900 px-4 py-3.5 rounded-xl flex items-start gap-3 shadow-sm animate-in fade-in">
+                                <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5 text-amber-600" />
+                                <div>
+                                    <p className="font-bold text-amber-950">Validasi Tiket: Sudah Di-Check-in</p>
+                                    <p className="text-sm mt-0.5 text-amber-900 leading-relaxed">{warningMessage}</p>
                                 </div>
                             </div>
                         )}
@@ -554,6 +604,39 @@ export default function ScannerClient() {
                                         })()}
                                     </div>
                                 )}
+
+                                {scanResult.status === 'checked_in' && (
+                                     <div className="pt-4">
+                                         <div className="bg-blue-50 border-2 border-blue-200 text-blue-900 p-4 rounded-xl flex items-start gap-3 shadow-sm">
+                                             <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                                             <div>
+                                                 <p className="font-bold text-blue-950">Tiket Telah Di-Check-in</p>
+                                                 <p className="text-xs text-blue-800 mt-1 leading-relaxed">
+                                                     Tiket ini telah berhasil di-check-in sebelumnya pada pukul{' '}
+                                                     <strong>
+                                                         {scanResult.checked_in_at 
+                                                             ? new Date(scanResult.checked_in_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB'
+                                                             : 'hari ini'}
+                                                     </strong>. Pengunjung dapat dipersilakan menuju ruang pelayanan yang dituju.
+                                                 </p>
+                                             </div>
+                                         </div>
+                                     </div>
+                                 )}
+
+                                 {scanResult.status === 'completed' && (
+                                     <div className="pt-4">
+                                         <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 p-4 rounded-xl flex items-start gap-3 shadow-sm">
+                                             <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                                             <div>
+                                                 <p className="font-bold text-emerald-950">Kunjungan Selesai</p>
+                                                 <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
+                                                     Pelayanan untuk tiket kunjungan ini telah selesai diproses.
+                                                 </p>
+                                             </div>
+                                         </div>
+                                     </div>
+                                 )}
                             </div>
                         )}
                     </div>

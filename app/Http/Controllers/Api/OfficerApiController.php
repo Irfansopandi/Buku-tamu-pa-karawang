@@ -22,11 +22,28 @@ class OfficerApiController extends Controller
             ->first();
 
         if (!$visit) {
-            return response()->json(['message' => 'Invalid QR Code.'], 404);
+            return response()->json(['message' => 'Tiket tidak ditemukan / QR Code tidak valid.'], 404);
+        }
+
+        $isAlreadyCheckedIn = ($visit->status === 'checked_in');
+        $checkInTime = ($isAlreadyCheckedIn && $visit->checked_in_at)
+            ? \Carbon\Carbon::parse($visit->checked_in_at)->timezone('Asia/Jakarta')->format('H:i') . ' WIB'
+            : null;
+
+        $message = null;
+        if ($isAlreadyCheckedIn) {
+            $message = 'Tiket ini SUDAH CHECK-IN sebelumnya' . ($checkInTime ? ' pada pukul ' . $checkInTime : '') . '.';
+        } elseif ($visit->status === 'completed') {
+            $message = 'Kunjungan untuk tiket ini telah SELESAI.';
+        } elseif ($visit->status === 'cancelled') {
+            $message = 'Tiket ini telah DIBATALKAN.';
         }
 
         return response()->json([
-            'data' => new \App\Http\Resources\OfficerScanResource($visit)
+            'data' => new \App\Http\Resources\OfficerScanResource($visit),
+            'already_checked_in' => $isAlreadyCheckedIn,
+            'checked_in_time' => $checkInTime,
+            'message' => $message,
         ]);
     }
 
@@ -35,8 +52,22 @@ class OfficerApiController extends Controller
         $visit = $id;
         
         if ($visit->status !== 'pending') {
+            $checkInTime = $visit->checked_in_at
+                ? \Carbon\Carbon::parse($visit->checked_in_at)->timezone('Asia/Jakarta')->format('H:i') . ' WIB'
+                : null;
+
+            if ($visit->status === 'checked_in') {
+                return response()->json([
+                    'message' => 'Tiket ini sudah pernah di-check-in sebelumnya' . ($checkInTime ? ' pada pukul ' . $checkInTime : '') . '.',
+                    'already_checked_in' => true,
+                    'checked_in_time' => $checkInTime,
+                    'data' => new \App\Http\Resources\OfficerScanResource($visit->load(['visitor', 'service', 'members']))
+                ], 422);
+            }
+
             return response()->json([
-                'message' => 'Visit cannot be checked in. Current status: ' . $visit->status
+                'message' => 'Tiket tidak dapat di-check-in. Status tiket saat ini: ' . $visit->status,
+                'data' => new \App\Http\Resources\OfficerScanResource($visit->load(['visitor', 'service', 'members']))
             ], 422);
         }
 
@@ -63,19 +94,27 @@ class OfficerApiController extends Controller
 
     public function getVisits(Request $request)
     {
-        $today = \Carbon\Carbon::today('Asia/Jakarta');
-        $todayDate = $today->format('Y-m-d');
-        $startOfDay = $today->copy()->startOfDay();
-        $endOfDay = $today->copy()->endOfDay();
+        $todayJakarta = \Carbon\Carbon::today('Asia/Jakarta');
+        $todayDate = $todayJakarta->format('Y-m-d');
+        
+        // Formatted strings (Y-m-d H:i:s) to prevent ISO8601 'T'/'Z' string comparison bugs in MySQL
+        $startOfDayStr = $todayJakarta->copy()->startOfDay()->format('Y-m-d H:i:s');
+        $endOfDayStr = $todayJakarta->copy()->endOfDay()->format('Y-m-d H:i:s');
+        
+        $startOfDayUtcStr = $todayJakarta->copy()->startOfDay()->setTimezone('UTC')->format('Y-m-d H:i:s');
+        $endOfDayUtcStr = $todayJakarta->copy()->endOfDay()->setTimezone('UTC')->format('Y-m-d H:i:s');
+        $todayDateUtc = $todayJakarta->copy()->setTimezone('UTC')->format('Y-m-d');
         
         $query = Visit::with(['visitor', 'service', 'members'])
-            ->where(function($q) use ($todayDate, $startOfDay, $endOfDay) {
+            ->where(function($q) use ($todayDate, $todayDateUtc, $startOfDayStr, $endOfDayStr, $startOfDayUtcStr, $endOfDayUtcStr) {
                 $q->where(function($sub) use ($todayDate) {
                     $sub->whereDate('visit_date', $todayDate)
-                        ->where('status', 'checked_in');
+                        ->whereIn('status', ['checked_in', 'completed']);
                 })
-                ->orWhereBetween('checked_in_at', [$startOfDay, $endOfDay])
-                ->orWhereDate('checked_in_at', $todayDate);
+                ->orWhereBetween('checked_in_at', [$startOfDayStr, $endOfDayStr])
+                ->orWhereBetween('checked_in_at', [$startOfDayUtcStr, $endOfDayUtcStr])
+                ->orWhereDate('checked_in_at', $todayDate)
+                ->orWhereDate('checked_in_at', $todayDateUtc);
             });
             
         $totalVisits = clone $query;
@@ -83,13 +122,15 @@ class OfficerApiController extends Controller
         
         $totalMembersCount = \Illuminate\Support\Facades\DB::table('visit_members')
             ->join('visits', 'visit_members.visit_id', '=', 'visits.id')
-            ->where(function($q) use ($todayDate, $startOfDay, $endOfDay) {
+            ->where(function($q) use ($todayDate, $todayDateUtc, $startOfDayStr, $endOfDayStr, $startOfDayUtcStr, $endOfDayUtcStr) {
                 $q->where(function($sub) use ($todayDate) {
                     $sub->whereDate('visits.visit_date', $todayDate)
-                        ->where('visits.status', 'checked_in');
+                        ->whereIn('visits.status', ['checked_in', 'completed']);
                 })
-                ->orWhereBetween('visits.checked_in_at', [$startOfDay, $endOfDay])
-                ->orWhereDate('visits.checked_in_at', $todayDate);
+                ->orWhereBetween('visits.checked_in_at', [$startOfDayStr, $endOfDayStr])
+                ->orWhereBetween('visits.checked_in_at', [$startOfDayUtcStr, $endOfDayUtcStr])
+                ->orWhereDate('visits.checked_in_at', $todayDate)
+                ->orWhereDate('visits.checked_in_at', $todayDateUtc);
             })
             ->count();
             

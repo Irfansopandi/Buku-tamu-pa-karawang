@@ -9,7 +9,13 @@ export async function scanVisitAction(qrToken: string) {
             method: "POST",
             body: JSON.stringify({ qr_token: qrToken }),
         });
-        return { success: true, data: response.data as VisitScanData };
+        return { 
+            success: true, 
+            data: response.data as VisitScanData,
+            already_checked_in: Boolean(response.already_checked_in),
+            checked_in_time: (response.checked_in_time as string) || null,
+            message: (response.message as string) || null,
+        };
     } catch (error: unknown) {
         let errorMessage = "Failed to scan QR code.";
         if (error instanceof Error) {
@@ -24,7 +30,11 @@ export async function checkInVisitAction(visitId: number) {
         const response = await fetchApiServer(`/api/officer/visits/${visitId}/check-in`, "officer", {
             method: "POST",
         });
-        return { success: true, data: response.data as VisitScanData };
+        return { 
+            success: true, 
+            data: response.data as VisitScanData,
+            message: (response.message as string) || null,
+        };
     } catch (error: unknown) {
         let errorMessage = "Failed to check-in.";
         if (error instanceof Error) {
