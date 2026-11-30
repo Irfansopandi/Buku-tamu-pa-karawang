@@ -5,11 +5,14 @@ export async function GET(request: Request) {
   const url = searchParams.get('url');
 
   if (!url) {
-    return new NextResponse('Missing url parameter', { status: 400 });
+    return NextResponse.redirect(new URL('/guide.pdf', request.url));
   }
 
   try {
     const response = await fetch(url);
+    if (!response.ok) {
+      return NextResponse.redirect(new URL('/guide.pdf', request.url));
+    }
     const blob = await response.blob();
     
     return new NextResponse(blob, {
@@ -20,6 +23,6 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error('PDF Proxy Error:', error);
-    return new NextResponse('Failed to fetch PDF', { status: 500 });
+    return NextResponse.redirect(new URL('/guide.pdf', request.url));
   }
 }

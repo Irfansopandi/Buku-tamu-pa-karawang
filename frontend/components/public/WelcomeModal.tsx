@@ -53,8 +53,8 @@ export default function WelcomeModal() {
     return baseUrl + (path.startsWith('/') ? path : '/' + path);
   };
 
-  const pdfUrl = settings.welcome_pdf ? getFullUrl(settings.welcome_pdf) : '';
-  const proxiedPdfUrl = pdfUrl ? `/api/pdf-proxy?url=${encodeURIComponent(pdfUrl)}` : '';
+  const pdfUrl = settings.welcome_pdf ? getFullUrl(settings.welcome_pdf) : '/guide.pdf';
+  const proxiedPdfUrl = pdfUrl ? `/api/pdf-proxy?url=${encodeURIComponent(pdfUrl)}` : '/guide.pdf';
 
   return (
     <>
@@ -105,12 +105,12 @@ export default function WelcomeModal() {
                          {/* Desktop View (Iframe/Object) */}
                          <div className="hidden md:block w-full h-full">
                              <object 
-                                data={`${pdfUrl}#toolbar=0`} 
+                                data={`${proxiedPdfUrl}#toolbar=0`} 
                                 type="application/pdf" 
                                 className="w-full h-full"
                              >
                                 <embed 
-                                    src={`${pdfUrl}#toolbar=0`} 
+                                    src={`${proxiedPdfUrl}#toolbar=0`} 
                                     type="application/pdf" 
                                     className="w-full h-full"
                                 />
@@ -139,7 +139,7 @@ export default function WelcomeModal() {
                <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                    {pdfUrl && (
                        <a 
-                         href={pdfUrl}
+                         href={proxiedPdfUrl}
                          download="Buku_Panduan_Digital.pdf"
                          target="_blank"
                          rel="noopener noreferrer"

@@ -1,2 +1,5 @@
 *
 !.gitignore
+!settings/
+settings/*
+!settings/MajPOAeFsCLLVxUSSB7B2OzwyuGU4aWa7FdJigPJ.pdf
