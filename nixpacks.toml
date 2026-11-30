@@ -1,6 +1,8 @@
 providers = ["php"]
 
 [variables]
+TZ = "Asia/Jakarta"
+APP_TIMEZONE = "Asia/Jakarta"
 PHP_UPLOAD_MAX_FILESIZE = "64M"
 PHP_POST_MAX_SIZE = "64M"
 

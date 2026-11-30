@@ -48,9 +48,11 @@ class OfficerApiController extends Controller
             ], 422);
         }
 
+        $nowJakarta = \Carbon\Carbon::now('Asia/Jakarta');
+
         $visit->update([
             'status' => 'checked_in',
-            'checked_in_at' => now()
+            'checked_in_at' => $nowJakarta
         ]);
 
         return response()->json([
@@ -62,16 +64,33 @@ class OfficerApiController extends Controller
     public function getVisits(Request $request)
     {
         $today = \Carbon\Carbon::today('Asia/Jakarta');
+        $todayDate = $today->format('Y-m-d');
+        $startOfDay = $today->copy()->startOfDay();
+        $endOfDay = $today->copy()->endOfDay();
         
         $query = Visit::with(['visitor', 'service', 'members'])
-            ->whereDate('checked_in_at', $today);
+            ->where(function($q) use ($todayDate, $startOfDay, $endOfDay) {
+                $q->where(function($sub) use ($todayDate) {
+                    $sub->whereDate('visit_date', $todayDate)
+                        ->where('status', 'checked_in');
+                })
+                ->orWhereBetween('checked_in_at', [$startOfDay, $endOfDay])
+                ->orWhereDate('checked_in_at', $todayDate);
+            });
             
         $totalVisits = clone $query;
         $totalVisitsCount = $totalVisits->count();
         
         $totalMembersCount = \Illuminate\Support\Facades\DB::table('visit_members')
             ->join('visits', 'visit_members.visit_id', '=', 'visits.id')
-            ->whereDate('visits.checked_in_at', $today)
+            ->where(function($q) use ($todayDate, $startOfDay, $endOfDay) {
+                $q->where(function($sub) use ($todayDate) {
+                    $sub->whereDate('visits.visit_date', $todayDate)
+                        ->where('visits.status', 'checked_in');
+                })
+                ->orWhereBetween('visits.checked_in_at', [$startOfDay, $endOfDay])
+                ->orWhereDate('visits.checked_in_at', $todayDate);
+            })
             ->count();
             
         $totalPeople = $totalVisitsCount + $totalMembersCount;

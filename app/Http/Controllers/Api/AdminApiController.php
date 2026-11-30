@@ -41,19 +41,34 @@ class AdminApiController extends Controller
         $pendingPeopleToday = $activeVisits + $activeMembersToday;
             
         // 3. Selesai Hari Ini (Tiket yang berhasil check-in/scan hari ini)
-        $completedToday = Visit::whereDate('checked_in_at', $today)->count();
+        $completedToday = Visit::where(function($q) use ($today) {
+            $q->where(function($sub) use ($today) {
+                $sub->whereDate('visit_date', $today)->where('status', 'checked_in');
+            })
+            ->orWhereDate('checked_in_at', $today);
+        })->count();
         
         // 4. Scan Hari Ini (Orang dari tiket yang berhasil check-in/scan hari ini)
         $scannedMembersToday = \Illuminate\Support\Facades\DB::table('visit_members')
             ->join('visits', 'visit_members.visit_id', '=', 'visits.id')
-            ->whereDate('visits.checked_in_at', $today)
+            ->where(function($q) use ($today) {
+                $q->where(function($sub) use ($today) {
+                    $sub->whereDate('visits.visit_date', $today)->where('visits.status', 'checked_in');
+                })
+                ->orWhereDate('visits.checked_in_at', $today);
+            })
             ->count();
         $scannedPeopleToday = $completedToday + $scannedMembersToday;
 
         $totalVisitsThisMonth = Visit::whereBetween('visit_date', [$startOfMonth, $today])->count();
 
         // --- NEW: Live Operational Summary Lists ---
-        $recentScanned = Visit::whereDate('checked_in_at', $today)
+        $recentScanned = Visit::where(function($q) use ($today) {
+                $q->where(function($sub) use ($today) {
+                    $sub->whereDate('visit_date', $today)->where('status', 'checked_in');
+                })
+                ->orWhereDate('checked_in_at', $today);
+            })
             ->with(['visitor', 'service', 'members'])
             ->orderBy('checked_in_at', 'desc')
             ->orderBy('id', 'desc')
@@ -239,7 +254,12 @@ class AdminApiController extends Controller
 
         if ($request->has('date')) {
             if ($isScannedOnly) {
-                $query->whereDate('checked_in_at', $request->date);
+                $query->where(function($q) use ($request) {
+                    $q->whereDate('checked_in_at', $request->date)
+                      ->orWhere(function($sub) use ($request) {
+                          $sub->whereDate('visit_date', $request->date)->where('status', 'checked_in');
+                      });
+                });
             } else {
                 $query->whereDate('visit_date', $request->date);
             }
@@ -285,7 +305,12 @@ class AdminApiController extends Controller
         $missedQuery = Visit::where('status', 'pending')->whereDate('visit_date', '<', now()->setTimezone('Asia/Jakarta')->toDateString());
         
         if ($request->has('date')) {
-            $scannedQuery->whereDate('checked_in_at', $request->date);
+            $scannedQuery->where(function($q) use ($request) {
+                $q->whereDate('checked_in_at', $request->date)
+                  ->orWhere(function($sub) use ($request) {
+                      $sub->whereDate('visit_date', $request->date)->where('status', 'checked_in');
+                  });
+            });
             $pendingQuery->whereDate('visit_date', $request->date);
             $missedQuery->whereDate('visit_date', $request->date);
         }
