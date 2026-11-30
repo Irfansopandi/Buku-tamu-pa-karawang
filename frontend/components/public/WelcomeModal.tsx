@@ -49,12 +49,17 @@ export default function WelcomeModal() {
     if (!path) return '';
     if (path.startsWith('http')) return path;
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
-    const baseUrl = apiUrl.replace('/api', '');
+    const baseUrl = apiUrl.replace(/\/api\/?$/, '');
     return baseUrl + (path.startsWith('/') ? path : '/' + path);
   };
 
-  const pdfUrl = settings.welcome_pdf ? getFullUrl(settings.welcome_pdf) : '/guide.pdf';
-  const proxiedPdfUrl = pdfUrl ? `/api/pdf-proxy?url=${encodeURIComponent(pdfUrl)}` : '/guide.pdf';
+  const isDefaultSeededPdf = settings.welcome_pdf?.includes('MajPOAeFsCLLVxUSSB7B2OzwyuGU4aWa7FdJigPJ.pdf');
+  const hasCustomPdf = Boolean(settings.welcome_pdf && !isDefaultSeededPdf);
+
+  // If no custom upload, use static /guide.pdf (served straight from CDN)
+  const displayPdfUrl = hasCustomPdf 
+    ? `/api/pdf-proxy?url=${encodeURIComponent(getFullUrl(settings.welcome_pdf))}`
+    : '/guide.pdf';
 
   return (
     <>
@@ -100,26 +105,26 @@ export default function WelcomeModal() {
                          <Loader2 className="w-10 h-10 animate-spin text-primary" />
                          <p className="text-gray-500 font-medium">Memuat Panduan...</p>
                      </div>
-                 ) : pdfUrl ? (
+                 ) : displayPdfUrl ? (
                      <>
                          {/* Desktop View (Iframe/Object) */}
                          <div className="hidden md:block w-full h-full">
                              <object 
-                                data={`${proxiedPdfUrl}#toolbar=0`} 
+                                data={`${displayPdfUrl}#toolbar=0`} 
                                 type="application/pdf" 
                                 className="w-full h-full"
                              >
-                                <embed 
-                                    src={`${proxiedPdfUrl}#toolbar=0`} 
-                                    type="application/pdf" 
-                                    className="w-full h-full"
+                                <iframe 
+                                    src={`${displayPdfUrl}#toolbar=0`} 
+                                    className="w-full h-full border-0"
+                                    title="Buku Panduan Digital"
                                 />
                              </object>
                          </div>
                          
                          {/* Mobile View (React PDF) */}
                          <div className="md:hidden w-full h-full flex flex-col items-center">
-                             <PdfViewer pdfUrl={proxiedPdfUrl} pdfWidth={pdfWidth} />
+                             <PdfViewer pdfUrl={displayPdfUrl} pdfWidth={pdfWidth} />
                          </div>
                      </>
                  ) : (
@@ -137,23 +142,32 @@ export default function WelcomeModal() {
                    Gunakan opsi scroll untuk melihat seluruh halaman panduan.
                </div>
                <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                   {pdfUrl && (
-                       <a 
-                         href={proxiedPdfUrl}
-                         download="Buku_Panduan_Digital.pdf"
-                         target="_blank"
-                         rel="noopener noreferrer"
-                         className="w-full sm:w-auto flex items-center justify-center gap-2 bg-white text-gray-700 border border-gray-300 px-6 py-3 md:py-2.5 rounded-lg text-sm font-semibold hover:bg-gray-50 transition-colors shadow-sm"
-                       >
-                         <Download className="w-4 h-4" />
-                         UNDUH PDF
-                       </a>
+                   {displayPdfUrl && (
+                       <>
+                           <a 
+                             href={displayPdfUrl}
+                             target="_blank"
+                             rel="noopener noreferrer"
+                             className="w-full sm:w-auto flex items-center justify-center gap-2 bg-white text-gray-700 border border-gray-300 px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-gray-50 transition-colors shadow-sm"
+                           >
+                             <ExternalLink className="w-4 h-4" />
+                             BUKA DI TAB BARU
+                           </a>
+                           <a 
+                             href={displayPdfUrl}
+                             download="Buku_Panduan_Digital.pdf"
+                             className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:bg-emerald-800 transition-colors shadow-sm"
+                           >
+                             <Download className="w-4 h-4" />
+                             UNDUH PDF
+                           </a>
+                       </>
                    )}
                    <button 
                      onClick={() => setIsOpen(false)}
-                     className="w-full sm:w-auto bg-primary-dark text-white px-6 py-3 md:py-2.5 rounded-lg text-sm font-semibold hover:bg-primary transition-colors shadow-sm"
+                     className="w-full sm:w-auto bg-gray-900 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-black transition-colors shadow-sm"
                    >
-                      MENGERTI & TUTUP
+                      TUTUP
                    </button>
                </div>
             </div>

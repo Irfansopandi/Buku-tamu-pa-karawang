@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition, useEffect } from "react";
-import { getSettingsAction, updatePublicGuideAction } from "../actions";
+import { getSettingsAction, getAdminTokenAction, revalidatePublicGuideAction, updatePublicGuideAction } from "../actions";
 import Swal from "sweetalert2";
-import { Loader2, FileText, UploadCloud, Save, MonitorPlay } from "lucide-react";
+import { Loader2, FileText, UploadCloud, Save, MonitorPlay, ExternalLink } from "lucide-react";
 
 export default function PublicGuideSettingsPage() {
     const [isPending, startTransition] = useTransition();
@@ -16,11 +16,16 @@ export default function PublicGuideSettingsPage() {
 
     useEffect(() => {
         async function fetchSettings() {
-            const data = await getSettingsAction();
-            if (data.tutorial_youtube_url) {
-                setYoutubeUrl(data.tutorial_youtube_url);
+            try {
+                const data = await getSettingsAction();
+                if (data.tutorial_youtube_url) {
+                    setYoutubeUrl(data.tutorial_youtube_url);
+                }
+            } catch (e) {
+                console.error("Error loading settings:", e);
+            } finally {
+                setIsLoading(false);
             }
-            setIsLoading(false);
         }
         fetchSettings();
     }, []);
@@ -28,8 +33,8 @@ export default function PublicGuideSettingsPage() {
     const handlePdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            if (file.size > 10 * 1024 * 1024) {
-                Swal.fire('Error', 'Ukuran file PDF maksimal 10MB', 'error');
+            if (file.size > 15 * 1024 * 1024) {
+                Swal.fire('Error', 'Ukuran file PDF maksimal 15MB', 'error');
                 return;
             }
             setPdfFile(file);
@@ -45,28 +50,55 @@ export default function PublicGuideSettingsPage() {
              return;
         }
 
-        const formData = new FormData();
-        formData.append('form_type', 'pdf');
-        formData.append('welcome_pdf', pdfFile);
-
         startTransition(async () => {
-            const result = await updatePublicGuideAction(formData);
-            if (result.success) {
-                Swal.fire({
-                    toast: true,
-                    position: 'top-end',
-                    icon: 'success',
-                    title: result.message,
-                    showConfirmButton: false,
-                    timer: 3000,
-                    timerProgressBar: true
-                });
-            } else {
-                if (result.errors) {
-                    setErrors(result.errors);
-                } else {
-                    Swal.fire('Gagal', result.message, 'error');
+            try {
+                const token = await getAdminTokenAction();
+                if (!token) {
+                    Swal.fire('Sesi Berakhir', 'Sesi login telah berakhir. Silakan muat ulang atau login kembali.', 'warning');
+                    return;
                 }
+
+                let rawApiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+                if (rawApiUrl.endsWith('/')) rawApiUrl = rawApiUrl.slice(0, -1);
+                const baseUrl = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
+
+                const formData = new FormData();
+                formData.append('form_type', 'pdf');
+                formData.append('welcome_pdf', pdfFile);
+
+                const response = await fetch(`${baseUrl}/admin/settings/public-guide`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Accept': 'application/json',
+                    },
+                    body: formData,
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    await revalidatePublicGuideAction();
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: data.message || 'Buku panduan PDF berhasil diperbarui!',
+                        showConfirmButton: false,
+                        timer: 3000,
+                        timerProgressBar: true
+                    });
+                    setPdfFile(null);
+                } else {
+                    if (data.errors) {
+                        setErrors(data.errors);
+                    } else {
+                        Swal.fire('Gagal', data.message || 'Gagal menyimpan buku panduan.', 'error');
+                    }
+                }
+            } catch (err: any) {
+                console.error("Direct upload error:", err);
+                Swal.fire('Gagal Unggah', 'Terjadi gangguan jaringan saat mengunggah file PDF. Silakan coba lagi.', 'error');
             }
         });
     };
@@ -85,23 +117,28 @@ export default function PublicGuideSettingsPage() {
         formData.append('tutorial_youtube_url', youtubeUrl);
 
         startTransition(async () => {
-            const result = await updatePublicGuideAction(formData);
-            if (result.success) {
-                Swal.fire({
-                    toast: true,
-                    position: 'top-end',
-                    icon: 'success',
-                    title: result.message,
-                    showConfirmButton: false,
-                    timer: 3000,
-                    timerProgressBar: true
-                });
-            } else {
-                if (result.errors) {
-                    setErrors(result.errors);
+            try {
+                const result = await updatePublicGuideAction(formData);
+                if (result.success) {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: result.message,
+                        showConfirmButton: false,
+                        timer: 3000,
+                        timerProgressBar: true
+                    });
                 } else {
-                    Swal.fire('Gagal', result.message, 'error');
+                    if (result.errors) {
+                        setErrors(result.errors);
+                    } else {
+                        Swal.fire('Gagal', result.message, 'error');
+                    }
                 }
+            } catch (err) {
+                console.error("Youtube save error:", err);
+                Swal.fire('Gagal', 'Terjadi kesalahan sistem saat menyimpan URL YouTube.', 'error');
             }
         });
     };
@@ -124,14 +161,25 @@ export default function PublicGuideSettingsPage() {
             <div className="space-y-8">
                 {/* PDF Section */}
                 <form onSubmit={handleSubmitPdf} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="bg-gray-50 px-6 py-4 border-b border-gray-100 flex items-center gap-3">
-                        <div className="bg-red-100 p-2 rounded-lg">
-                            <FileText className="w-5 h-5 text-red-700" />
+                    <div className="bg-gray-50 px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-red-100 p-2 rounded-lg">
+                                <FileText className="w-5 h-5 text-red-700" />
+                            </div>
+                            <div>
+                                <h2 className="text-lg font-semibold text-gray-900">File Buku Panduan (PDF)</h2>
+                                <p className="text-xs text-gray-500">Maksimal ukuran file: 15MB. Format .pdf</p>
+                            </div>
                         </div>
-                        <div>
-                            <h2 className="text-lg font-semibold text-gray-900">File Buku Panduan (PDF)</h2>
-                            <p className="text-xs text-gray-500">Maksimal ukuran file: 10MB.</p>
-                        </div>
+                        <a 
+                            href="/guide.pdf" 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="text-xs text-emerald-700 font-semibold hover:underline flex items-center gap-1 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200"
+                        >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            Pratinjau Dokumen Panduan
+                        </a>
                     </div>
                     
                     <div className="p-6">
@@ -160,7 +208,7 @@ export default function PublicGuideSettingsPage() {
                                                     <input id="welcome_pdf" name="welcome_pdf" type="file" className="sr-only" accept="application/pdf" onChange={handlePdfChange} />
                                                 </label>
                                             </div>
-                                            <p className="text-xs text-gray-500">Maks 10MB. Hanya format PDF (.pdf)</p>
+                                            <p className="text-xs text-gray-500">Maks 15MB. Hanya format PDF (.pdf)</p>
                                         </div>
                                     )}
                                 </div>
@@ -173,13 +221,13 @@ export default function PublicGuideSettingsPage() {
                     <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end">
                         <button
                             type="submit"
-                            disabled={isPending}
+                            disabled={isPending || !pdfFile}
                             className="bg-[#11522A] hover:bg-[#085C3B] text-white px-6 py-2.5 rounded-lg font-bold shadow-md hover:shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
                         >
                             {isPending ? (
                                 <>
                                     <Loader2 className="w-5 h-5 animate-spin" />
-                                    <span>Menyimpan...</span>
+                                    <span>Mengunggah...</span>
                                 </>
                             ) : (
                                 <>

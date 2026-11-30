@@ -6,11 +6,16 @@ export const metadata = {
     description: 'Kelola data dan cetak laporan pengunjung PA Karawang.',
 };
 
-export default function VisitorsPage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function VisitorsPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ tab?: string }>;
+}) {
+    const resolvedParams = await searchParams;
     return (
         <AdminVisitorsTable 
-            key={searchParams.tab || 'scanned'} 
-            initialTab={searchParams.tab === 'pending' ? 'pending' : 'scanned'} 
+            key={resolvedParams.tab || 'scanned'} 
+            initialTab={resolvedParams.tab === 'pending' ? 'pending' : 'scanned'} 
         />
     );
 }

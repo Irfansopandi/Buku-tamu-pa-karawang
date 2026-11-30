@@ -3,11 +3,28 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-const API_URL = `${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/api`;
+const getNormalizedApiUrl = () => {
+    let url = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+    if (url.endsWith('/')) url = url.slice(0, -1);
+    if (!url.endsWith('/api')) url += '/api';
+    return url;
+};
+
+export async function getAdminTokenAction() {
+    const cookieStore = await cookies();
+    return cookieStore.get("admin_token")?.value || null;
+}
+
+export async function revalidatePublicGuideAction() {
+    revalidatePath('/');
+    revalidatePath('/admin/settings/public-guide');
+    return { success: true };
+}
 
 export async function getSettingsAction() {
     try {
-        const response = await fetch(`${API_URL}/settings`, {
+        const apiUrl = getNormalizedApiUrl();
+        const response = await fetch(`${apiUrl}/settings`, {
             cache: 'no-store'
         });
         const data = await response.json();
@@ -27,19 +44,21 @@ export async function updatePublicGuideAction(formData: FormData) {
     if (!token) return { success: false, message: "Unauthorized" };
 
     try {
-        const response = await fetch(`${API_URL}/admin/settings/public-guide`, {
+        const apiUrl = getNormalizedApiUrl();
+        const response = await fetch(`${apiUrl}/admin/settings/public-guide`, {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${token}`,
                 'Accept': 'application/json',
             },
-            body: formData, // fetch natively handles FormData (multipart/form-data)
+            body: formData,
         });
 
         const data = await response.json();
 
         if (response.ok && data.success) {
-            revalidatePath('/'); // Revalidate public page
+            revalidatePath('/');
+            revalidatePath('/admin/settings/public-guide');
             return { success: true, message: data.message };
         }
 
